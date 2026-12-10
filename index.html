@@ -72,6 +72,7 @@ button{cursor:pointer}
   <button class="msz" id="msz" aria-pressed="false" aria-label="Powiększ mapę"><svg class="ic1" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 1 5 7h4v8H5l6 6 6-6h-4V7h4z"/></svg><svg class="ic2" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 10 5 4h4V0h4v4h4zM11 12l6 6h-4v4H9v-4H5z"/></svg></button>
   <div class="ctl"><button id="zin" aria-label="Przybliż">+</button><button id="zout" aria-label="Oddal">−</button><button id="zfit" aria-label="Całe jezioro" style="font-size:15px">⤢</button></div>
   <div class="scale" id="sc"><span id="sct">100 m</span><i id="scb" style="width:100px"></i></div>
+  <div class="mask" id="mask" role="alertdialog" aria-labelledby="maskt" hidden><p id="maskt"></p><div class="row"><button id="maskY">Tak</button><button id="maskN">Nie</button></div></div>
   <div class="mtoast" id="mtoast" role="status" aria-live="polite" hidden></div>
   <button class="gpsb" id="gps2"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6" fill="none" stroke="#fff" stroke-width="2"/><circle cx="10" cy="10" r="2.5" fill="#fff"/><path d="M10 0v4M10 16v4M0 10h4M16 10h4" stroke="#fff" stroke-width="2"/></svg>Ustal pozycję</button>
 </div>
@@ -161,6 +162,7 @@ button{cursor:pointer}
 
 <style>
 @media(max-width:760px){html,body{height:auto}body{display:block;overflow:visible}.app{display:block}.map{position:sticky;top:0;z-index:3;height:55vh;box-shadow:0 1px 0 var(--rule),0 3px 8px rgb(0 0 0/.12)}.side{overflow:visible;border-top:0}.read{position:static}.msz{display:grid}.top .am{height:50px}.top h1{font-size:clamp(21px,6.2vw,28px)}.big .top,.big .side>section:not(.modeblk),.big .modeblk .hint,.big .sig{display:none}.big .modeblk{padding:8px 12px;border-bottom:0}}
+.mask{position:absolute;left:10px;right:10px;top:10px;z-index:5;background:rgb(19 36 46/.96);color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 3px 12px rgb(0 0 0/.3);font-size:15px;line-height:1.35}.mask p{margin:0}.mask .row{display:flex;gap:10px;margin-top:10px}.mask button{flex:1;height:44px;border-radius:9px;border:0;font:inherit;font-weight:800;cursor:pointer}#maskY{background:#1a73e8;color:#fff}#maskN{background:#fff;color:#13242e}
 .mtoast{position:absolute;left:64px;right:68px;top:10px;z-index:4;background:rgb(19 36 46/.93);color:#fff;border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.35;text-align:center;box-shadow:0 2px 8px rgb(0 0 0/.25)}
 .sig{padding:18px 16px 26px;text-align:center;font:700 15px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;color:var(--mut)}.sig span{color:#ff5a1f}
 .st{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
@@ -350,8 +352,11 @@ const geoDist=(g,lat,lon)=>Math.hypot((lat-g.lat)*ML,(lon-g.lon)*MO);
 async function setPos(lat,lon,acc,src,switched){if(!L.geo){pend={lat,lon,acc,src};fixing='calib';$('hint').textContent='Dotknij na mapie miejsce, w którym teraz jesteś.';gmsg('Dla tego jeziora nie mam jeszcze dowiązania do współrzędnych. Dotknij na mapie miejsce, w którym teraz jesteś. Zapamiętam je i kolejne pozycje pokażą się już same.');return}
   const[rx,ry]=fromLL(lat,lon);const{x,y}=place(rx,ry,acc);pos.lat=lat;pos.lon=lon;pos.src=src;$('fix').disabled=false;
   const land=onLand(x,y),ns=nearestShore(x,y),far=land?ns.d:0;
-  if(!switched&&far>150){const ok=LK==='duze'?'male':'duze';try{const od=await getDS(ok);if(od.geo&&geoDist(od.geo,lat,lon)<geoDist(L.geo,lat,lon)){await show(ok);try{history.replaceState(null,'','#'+ok)}catch(e){}return setPos(lat,lon,acc,src,true)}}catch(e){}}
-  const t=new Date().toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),pre=switched?`Przełączono na: ${L.name}. `:'',ac=acc?` ±${Math.round(acc)} m`:'';
+  if(!switched&&far>150){const ok=LK==='duze'?'male':'duze';try{const od=await getDS(ok);if(od.geo&&geoDist(od.geo,lat,lon)<geoDist(L.geo,lat,lon)){
+    ask(`Jesteś bliżej drugiego jeziora (${od.name.replace(/^Jezioro /,'')}). Czy chcesz przełączyć widok?`,
+      async()=>{await show(ok);try{history.replaceState(null,'','#'+ok)}catch(e){}setPos(lat,lon,acc,src,'tak')},
+      ()=>setPos(lat,lon,acc,src,'nie'));req();return}}catch(e){}}
+  const t=new Date().toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),pre=switched==='tak'?`Przełączono na: ${L.name}. `:'',ac=acc?` ±${Math.round(acc)} m`:'';
   if(far>3000){const km=far<1e4?fmt(far/1000):Math.round(far/1000);gmsg(`${pre}${src}, ${t}: jesteś ok. ${km} km od jeziora.`);toast(`${pre}Jesteś ok. ${km} km od jeziora, więc pozycji nie widać na mapie.`,8000);req();return}
   if(far<=SNAP){if(k<kFit*1.5)k=clampK(kFit*2);centerOn(x,y)}
   else{const span=Math.hypot(x-ns.x,y-ns.y)+80;k=clampK(Math.min(Math.max(k,kFit),Math.min(W,H)*.75/span));centerOn((x+ns.x)/2,(y+ns.y)/2)}
@@ -359,6 +364,8 @@ async function setPos(lat,lon,acc,src,switched){if(!L.geo){pend={lat,lon,acc,src
   const msg=!land?`Głębokość ${$('rd').textContent}, ${$('rb').textContent} od brzegu`:(pos.snapped||far<=BAND+.5)?`Na brzegu${pos.snapped?` (przyciągnięto o ${Math.round(pos.sd)} m)`:''}`:`Jesteś na lądzie, ${Math.round(far)} m od wody`;
   gmsg(`${pre}${src}, ${t}${ac?', dokładność'+ac:''}. ${msg}. Jeśli kropka jest przesunięta, użyj „Popraw na mapie”.`);
   toast(`${pre}${msg}${ac?' · '+src+ac:''}`,6000);req()}
+function ask(t,yes,no){$('mtoast').hidden=true;$('maskt').textContent=t;const m=$('mask');m.hidden=false;
+  $('maskY').onclick=()=>{m.hidden=true;yes()};$('maskN').onclick=()=>{m.hidden=true;no()};$('maskY').focus()}
 let tt=0;function toast(t,ms){const e=$('mtoast');e.textContent=t;e.hidden=false;clearTimeout(tt);if(ms)tt=setTimeout(()=>{e.hidden=true},ms)}
 $('mtoast').onclick=()=>{$('mtoast').hidden=true};
 function geoErr(t){gmsg(t);toast(t,12000)}
@@ -389,7 +396,7 @@ const fv=v=>Number.isInteger(v)?String(v):fmt(v);
 async function getDS(key){if(DS[key])return DS[key];
   const d=JSON.parse(document.getElementById('ds-'+key).textContent);d.geo0=d.geo;return DS[key]=d}
 async function show(key){try{
-  const d=await getDS(key);LK=key;L=d;
+  const d=await getDS(key);$('mask').hidden=true;LK=key;L=d;
   if(!L.geo0)L.geo=loadLS('geo',null);
   pts=loadLS('pts',[]);off=loadLS('off',{dx:0,dy:0});
   if(!L._dep){L._dep=zinflate(unb64(L.depth),L.w*L.h);L._dist=zinflate(unb64(L.dist),L.w*L.h)}
