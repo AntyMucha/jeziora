@@ -270,11 +270,11 @@ function draw(){if(!ready)return;const paper=getComputedStyle(mapEl).backgroundC
   if(pos&&pos.snapped){const[rx,ry]=S(pos.rx,pos.ry),[qx,qy]=S(pos.x,pos.y);ctx.setLineDash([4,4]);ctx.strokeStyle='#1a73e8';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(rx,ry);ctx.lineTo(qx,qy);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(rx,ry,4,0,7);ctx.fill();ctx.stroke()}
   if(pos){const[sx,sy]=S(pos.x,pos.y);ctx.fillStyle='rgba(26,115,232,.16)';ctx.strokeStyle='rgba(26,115,232,.5)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(sx,sy,Math.max(10,pos.acc*k),0,7);ctx.fill();ctx.stroke();
     ctx.fillStyle='#1a73e8';ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(sx,sy,8,0,7);ctx.fill();ctx.stroke()}
-  if(cur&&!L.peaks.some(([x,y])=>Math.hypot((x-cur[0])*k,(y-cur[1])*k)<20)){const t=$('rd').textContent,[sx,sy]=S(cur[0],cur[1]);ctx.font='800 14px Overpass,system-ui,sans-serif';const tw=ctx.measureText(t).width+14;let bx=sx+13,by=sy-33;if(bx+tw>W-6)bx=sx-13-tw;if(by<6)by=sy+13;ctx.fillStyle='#13242e';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.rect(bx,by,tw,22);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='left';ctx.fillText(t,bx+7,by+12);ctx.textAlign='center'}
+  if(cur&&!L.peaks.some(([x,y])=>Math.hypot((x-cur[0])*k,(y-cur[1])*k)<20)){const rb=$('rb').textContent,t=$('rbl').textContent==='Do wody'?$('rd').textContent+' · '+(rb==='przy samej wodzie'?'przy wodzie':rb+' do wody'):$('rd').textContent,[sx,sy]=S(cur[0],cur[1]);ctx.font='800 14px Overpass,system-ui,sans-serif';const tw=ctx.measureText(t).width+14;let bx=sx+13,by=sy-33;if(bx+tw>W-64)bx=sx-13-tw;if(by<6)by=sy+13;ctx.fillStyle='#13242e';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.rect(bx,by,tw,22);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='left';ctx.fillText(t,bx+7,by+12);ctx.textAlign='center'}
   const nice=[5,10,20,25,50,100,200,250,500,1000];let n=5;for(const v of nice)if(v*k<=130)n=v;$('sct').textContent=n+' m';$('scb').style.width=n*k+'px'}
 
 function fit(){kFit=Math.min(W/(L.w*L.cell),H/(L.h*L.cell))*.94;k=kFit;tx=(W-L.w*L.cell*k)/2;ty=(H-L.h*L.cell*k)/2;req()}
-const clampK=v=>Math.max(kFit*.7,Math.min(40,v));
+const clampK=v=>Math.max(kFit*.25,Math.min(40,v));
 function zoomAt(x,y,f){const wx=(x-tx)/k,wy=(y-ty)/k;k=clampK(k*f);tx=x-wx*k;ty=y-wy*k;req()}
 function centerOn(x,y){tx=W/2-x*k;ty=H/2-y*k;req()}
 const ro=new ResizeObserver(()=>{const cx=W?(W/2-tx)/k:null,cy=H?(H/2-ty)/k:null,wasFit=kFit&&Math.abs(k/kFit-1)<.01;W=mapEl.clientWidth;H=mapEl.clientHeight;dpr=Math.min(window.devicePixelRatio||1,2.5);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
@@ -346,11 +346,19 @@ $('zin').onclick=()=>zoomAt(W/2,H/2,1.6);$('zout').onclick=()=>zoomAt(W/2,H/2,1/
 function gmsg(t){$('gmsg').textContent=t}
 function place(rx,ry,acc){let x=rx,y=ry,snapped=false,ns=null;if(onLand(rx,ry)){ns=nearestShore(rx,ry);if(snapOn&&ns.d>BAND&&ns.d<=SNAP){const ux=(rx-ns.x)/ns.d,uy=(ry-ns.y)/ns.d;x=ns.x+ux*BAND/2;y=ns.y+uy*BAND/2;snapped=true}}
   pos={x,y,rx,ry,acc:acc||0,snapped,sd:ns?ns.d:0};return pos}
-function setPos(lat,lon,acc,src){if(!L.geo){pend={lat,lon,acc,src};fixing='calib';$('hint').textContent='Dotknij na mapie miejsce, w którym teraz jesteś.';gmsg('Dla tego jeziora nie mam jeszcze dowiązania do współrzędnych. Dotknij na mapie miejsce, w którym teraz jesteś. Zapamiętam je i kolejne pozycje pokażą się już same.');return}
+const geoDist=(g,lat,lon)=>Math.hypot((lat-g.lat)*ML,(lon-g.lon)*MO);
+async function setPos(lat,lon,acc,src,switched){if(!L.geo){pend={lat,lon,acc,src};fixing='calib';$('hint').textContent='Dotknij na mapie miejsce, w którym teraz jesteś.';gmsg('Dla tego jeziora nie mam jeszcze dowiązania do współrzędnych. Dotknij na mapie miejsce, w którym teraz jesteś. Zapamiętam je i kolejne pozycje pokażą się już same.');return}
   const[rx,ry]=fromLL(lat,lon);const{x,y}=place(rx,ry,acc);pos.lat=lat;pos.lon=lon;pos.src=src;$('fix').disabled=false;
-  const inside=x>=0&&y>=0&&x<=L.w*L.cell&&y<=L.h*L.cell;if(inside){if(k<kFit*1.5){k=clampK(kFit*2)}centerOn(x,y);readAt(x,y,posLabel())}
-  const t=new Date().toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-  gmsg(inside?`${src}, ${t}${acc?`, dokładność ±${Math.round(acc)} m`:''}.${pos.snapped?` Pozycję przyciągnięto do brzegu o ${Math.round(pos.sd)} m.`:''} Jeśli kropka jest przesunięta, użyj „Popraw na mapie”.`:`${src}, ${t}: jesteś poza obszarem mapy (ok. ${Math.round(Math.hypot(x-L.geo.x,y-L.geo.y))} m od środka jeziora).`);req()}
+  const land=onLand(x,y),ns=nearestShore(x,y),far=land?ns.d:0;
+  if(!switched&&far>150){const ok=LK==='duze'?'male':'duze';try{const od=await getDS(ok);if(od.geo&&geoDist(od.geo,lat,lon)<geoDist(L.geo,lat,lon)){await show(ok);try{history.replaceState(null,'','#'+ok)}catch(e){}return setPos(lat,lon,acc,src,true)}}catch(e){}}
+  const t=new Date().toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),pre=switched?`Przełączono na: ${L.name}. `:'',ac=acc?` ±${Math.round(acc)} m`:'';
+  if(far>3000){const km=far<1e4?fmt(far/1000):Math.round(far/1000);gmsg(`${pre}${src}, ${t}: jesteś ok. ${km} km od jeziora.`);toast(`${pre}Jesteś ok. ${km} km od jeziora, więc pozycji nie widać na mapie.`,8000);req();return}
+  if(far<=SNAP){if(k<kFit*1.5)k=clampK(kFit*2);centerOn(x,y)}
+  else{const span=Math.hypot(x-ns.x,y-ns.y)+80;k=clampK(Math.min(Math.max(k,kFit),Math.min(W,H)*.75/span));centerOn((x+ns.x)/2,(y+ns.y)/2)}
+  readAt(x,y,posLabel());
+  const msg=!land?`Głębokość ${$('rd').textContent}, ${$('rb').textContent} od brzegu`:(pos.snapped||far<=BAND+.5)?`Na brzegu${pos.snapped?` (przyciągnięto o ${Math.round(pos.sd)} m)`:''}`:`Jesteś na lądzie, ${Math.round(far)} m od wody`;
+  gmsg(`${pre}${src}, ${t}${ac?', dokładność'+ac:''}. ${msg}. Jeśli kropka jest przesunięta, użyj „Popraw na mapie”.`);
+  toast(`${pre}${msg}${ac?' · '+src+ac:''}`,6000);req()}
 let tt=0;function toast(t,ms){const e=$('mtoast');e.textContent=t;e.hidden=false;clearTimeout(tt);if(ms)tt=setTimeout(()=>{e.hidden=true},ms)}
 $('mtoast').onclick=()=>{$('mtoast').hidden=true};
 function geoErr(t){gmsg(t);toast(t,12000)}
@@ -360,7 +368,7 @@ function locate(){
   if(document.featurePolicy&&document.featurePolicy.allowsFeature&&!document.featurePolicy.allowsFeature('geolocation')){geoErr('W tym podglądzie lokalizacja jest zablokowana. Otwórz mapę jako zwykłą stronę albo wpisz współrzędne w sekcji „Moja pozycja”.');return}
   gmsg('Ustalam pozycję…');toast('Ustalam pozycję…');let done=false;
   const tm=setTimeout(()=>{if(!done)geoErr('Brak odpowiedzi z GPS. Sprawdź, czy lokalizacja w telefonie jest włączona, i spróbuj ponownie na otwartej przestrzeni.')},20000);
-  try{navigator.geolocation.getCurrentPosition(p=>{done=true;clearTimeout(tm);setPos(p.coords.latitude,p.coords.longitude,p.coords.accuracy,'GPS');toast(`Pozycja z GPS, dokładność ±${Math.round(p.coords.accuracy)} m`,3500)},
+  try{navigator.geolocation.getCurrentPosition(p=>{done=true;clearTimeout(tm);setPos(p.coords.latitude,p.coords.longitude,p.coords.accuracy,'GPS')},
     e=>{done=true;clearTimeout(tm);
       if(e.code===1)geoErr(/secure|origin/i.test(e.message||'')?'Przeglądarka blokuje lokalizację w pliku otwartym z telefonu. GPS działa tylko na stronie z adresem https. Na razie wpisz współrzędne w sekcji „Moja pozycja”.':(/iPhone|iPad|iPod/.test(navigator.userAgent)?'Brak zgody na lokalizację. Na iPhonie: Ustawienia → Prywatność i ochrona → Usługi lokalizacji (włączone) → Witryny Safari → Podczas używania aplikacji, a potem spróbuj ponownie.':'Brak zgody na lokalizację. Włącz lokalizację w telefonie i zezwól na nią w przeglądarce (ikona kłódki lub ⓘ przy adresie → Uprawnienia → Lokalizacja).'));
       else if(e.code===2)geoErr('Telefon nie podał pozycji. Sprawdź, czy lokalizacja jest włączona, i spróbuj ponownie na otwartej przestrzeni.');

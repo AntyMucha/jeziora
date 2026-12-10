@@ -1,5 +1,5 @@
 // Mapa działa bez internetu: pliki są w pamięci telefonu, a przy połączeniu pobiera się nowsza wersja.
-const CACHE = 'jeziora-v1';
+const CACHE = 'jeziora-v2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
